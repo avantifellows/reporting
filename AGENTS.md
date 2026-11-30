@@ -153,7 +153,8 @@ The application supports PDF generation for reports using the `app/utils/pdf_con
 The application requires these environment variables (see `.env.example`):
 
 **Database Configuration**
-- `DYNAMODB_URL`, `DYNAMODB_REGION`, `DYNAMODB_ACCESS_KEY`, `DYNAMODB_SECRET_KEY`
+- `DYNAMODB_URL`, `DYNAMODB_REGION`
+- `DYNAMODB_ACCESS_KEY`, `DYNAMODB_SECRET_KEY`: optional, local runs only; on Lambda DynamoDB access comes from the function's IAM role
 - `DYNAMODB_STUDENT_REPORTS_TABLE_NAME`: DynamoDB table name
 - `MONGO_AUTH_CREDENTIALS`: MongoDB connection string
 - `FIRESTORE_CREDENTIALS`: Firestore configuration (if using)

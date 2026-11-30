@@ -9,12 +9,6 @@ Parameters:
   DynamodbRegion:
     Type: String
     Description: Region of Dynamodb instance
-  DynamodbAccessKey:
-    Type: String
-    Description: Access key credentials of Dynamodb instance
-  DynamodbSecretKey:
-    Type: String
-    Description: Secret key credentials of Dynamodb instance
   FirestoreCredentialsSecretName:
     Type: String
     Description: >-
@@ -98,8 +92,6 @@ Resources:
         Variables:
           DYNAMODB_URL: !Ref DynamodbUrl
           DYNAMODB_REGION: !Ref DynamodbRegion
-          DYNAMODB_ACCESS_KEY: !Ref DynamodbAccessKey
-          DYNAMODB_SECRET_KEY: !Ref DynamodbSecretKey
           MONGO_AUTH_CREDENTIALS: !Ref MongoAuthCredentials
           FIRESTORE_CREDENTIALS_SECRET_NAME: !Ref FirestoreCredentialsSecretName
           BQ_CREDENTIALS_SECRET_NAME: !Ref BqCredentialsSecretName
@@ -112,6 +104,27 @@ Resources:
           REPORT_JOBS_QUEUE_URL: !Ref ReportJobsQueue
           REPORTING_SERVICE_API_KEY: !Ref ReportingServiceApiKey
       Policies:
+        # DynamoDB through the function's own role (no stored key).
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports/index/*"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2/index/*"
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ReportJobsTableName}"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ReportJobsTableName}/index/*"
         - Statement:
             - Effect: Allow
               Action:
@@ -157,12 +170,31 @@ Resources:
         Variables:
           DYNAMODB_URL: !Ref DynamodbUrl
           DYNAMODB_REGION: !Ref DynamodbRegion
-          DYNAMODB_ACCESS_KEY: !Ref DynamodbAccessKey
-          DYNAMODB_SECRET_KEY: !Ref DynamodbSecretKey
           HTML_TO_PDF_SERVER_URL: !Ref HtmlToPdfUrl
           REPORT_JOBS_TABLE_NAME: !Ref ReportJobsTableName
           REPORTS_S3_BUCKET: !Ref ReportsBucketName
       Policies:
+        # DynamoDB through the function's own role (no stored key).
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports/index/*"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2/index/*"
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource:
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ReportJobsTableName}"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${ReportJobsTableName}/index/*"
         - Statement:
             - Effect: Allow
               Action:
