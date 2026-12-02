@@ -36,7 +36,7 @@ last_updated: 2026-07-09
 ## Environment Variables
 
 Required (server won't start or won't serve reports without them):
-- `DYNAMODB_URL`, `DYNAMODB_REGION`, `DYNAMODB_ACCESS_KEY`, `DYNAMODB_SECRET_KEY` — DynamoDB connection
+- `DYNAMODB_URL`, `DYNAMODB_REGION` — DynamoDB connection (`DYNAMODB_ACCESS_KEY`/`DYNAMODB_SECRET_KEY` only for local runs; on Lambda the function role is used)
 - `MONGO_AUTH_CREDENTIALS` — MongoDB Atlas connection string
 - `FIRESTORE_CREDENTIALS` — **base64-encoded** service-account JSON (decoded in `app/db/sessions_db.py`)
 - `BQ_CREDENTIALS_SECRET_NAME` — AWS Secrets Manager secret holding the BigQuery service-account JSON (fetching it also needs working AWS credentials)
