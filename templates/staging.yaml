@@ -114,6 +114,8 @@ Resources:
                 - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports/index/*"
                 - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2"
                 - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2/index/*"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/form_question_responses"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/form_question_responses/index/*"
             - Effect: Allow
               Action:
                 - dynamodb:GetItem
@@ -179,6 +181,8 @@ Resources:
                 - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports/index/*"
                 - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2"
                 - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/student_quiz_reports_v2/index/*"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/form_question_responses"
+                - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/form_question_responses/index/*"
             - Effect: Allow
               Action:
                 - dynamodb:GetItem
