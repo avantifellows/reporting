@@ -11,7 +11,11 @@ from db.bq_db import BigQueryDB
 from fastapi.security.api_key import APIKeyHeader
 from utils.pdf_converter import convert_template_to_pdf
 from utils.formatting import format_duration, current_year
-from utils.cumulative_report import build_cumulative_report, select_tests
+from utils.cumulative_report import (
+    build_cumulative_report,
+    has_cumulative_report,
+    select_tests,
+)
 from utils.report_launch import (
     get_report_launch_token,
     redirect_with_launch_cookie,
@@ -340,7 +344,13 @@ class StudentQuizReportsRouter:
 
             # Return JSON response if format=json
             if format is not None and format == "json":
-                response = {"student_id": user_id, "reports": student_reports}
+                response = {
+                    "student_id": user_id,
+                    "reports": student_reports,
+                    # Gurukul shows its cumulative-report button only when this
+                    # is true, so it never links a student to the "not yet" page.
+                    "has_cumulative_report": has_cumulative_report(v2_data),
+                }
                 return response
 
             # Return HTML or PDF response
