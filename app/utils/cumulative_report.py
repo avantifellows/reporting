@@ -355,6 +355,16 @@ def _todo_item(table, fallback) -> Markup:
     return text
 
 
+def has_cumulative_report(items: list) -> bool:
+    """Whether build_cumulative_report would produce a report for these docs.
+
+    Same test pick, so a client that hides its cumulative-report button on
+    False never sends a student to the "not yet" page, and never hides it from
+    one who has a report.
+    """
+    return len(select_tests(items)) >= MIN_TESTS
+
+
 def build_cumulative_report(items: list, today: date = None):
     tests = select_tests(items)
     if len(tests) < MIN_TESTS:
