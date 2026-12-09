@@ -16,7 +16,7 @@ edges:
     condition: when the report is accessed via launch token
   - target: patterns/add-report-endpoint.md
     condition: when adding or modifying a report endpoint
-last_updated: 2026-11-03
+last_updated: 2026-12-09
 ---
 
 # Report Schemas & Lookup
@@ -59,7 +59,8 @@ The student reports listing (`/reports/student_reports/{user_id}`) merges both t
 - Question counts are right + wrong + partial + skipped: v2 subject `total_questions` holds the whole paper's count (75 JEE / 180 NEET). Root cause: the quiz ETL Lambda stamps the quiz's question count on every row; fixed in etl-next `stg_test_results` (branch `fix/subject-total-questions`, 2026-11-03), but existing v2 docs keep the old value until re-emitted, so keep summing.
 - Chapters are summed across tests by (subject, name). Old-system names ("12C20 - Electrochemistry") have the code prefix stripped so exact-name matches merge and take the current priority; other old chapters have no priority and drop out of the High-only tables. Every chapter is listed (no cap), on the web and in the PDF. JEE stays at 2 A4 pages; NEET runs to 3 (page 2 is allowed to grow; each subject table is kept whole). "What to do next" sits at the top of page 2.
 - Launch-token cookie prefix `cumulative_report_launch`, cookie path `/reports/cumulative_report`. PDF calls `convert_template_to_pdf(..., default_css=False)` so the converter's fallback CSS doesn't override the template.
-- Not built: NEET AF ranks and mentor names from the spec; Gurukul button (its `launchPath.ts` only knows per-test report paths).
+- The student reports listing's JSON (`?format=json`) carries `has_cumulative_report` (`has_cumulative_report(v2_data)`, the same pick). Gurukul's Reports page shows its cumulative-report card only when it is true (gurukul #203 + follow-up).
+- Not built: NEET AF ranks and mentor names from the spec.
 
 ## Gotchas
 
