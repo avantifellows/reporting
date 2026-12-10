@@ -77,8 +77,6 @@ jobs:
         env:
           DYNAMODB_URL: ${{ secrets.DYNAMODB_URL }}
           DYNAMODB_REGION: ${{ secrets.DYNAMODB_REGION }}
-          DYNAMODB_ACCESS_KEY: ${{ secrets.DYNAMODB_ACCESS_KEY }}
-          DYNAMODB_SECRET_KEY: ${{ secrets.DYNAMODB_SECRET_KEY }}
           DYNAMODB_STUDENT_REPORTS_TABLE_NAME: ${{ secrets.DYNAMODB_STUDENT_REPORTS_TABLE_NAME }}
           MONGO_AUTH_CREDENTIALS: ${{ secrets.MONGO_AUTH_CREDENTIALS }}
           BQ_CREDENTIALS_SECRET_NAME: ${{ secrets.BQ_CREDENTIALS_SECRET_NAME }}
@@ -98,8 +96,6 @@ jobs:
            --parameter-overrides
            DynamodbUrl=$DYNAMODB_URL
            DynamodbRegion=$DYNAMODB_REGION
-           DynamodbAccessKey=$DYNAMODB_ACCESS_KEY
-           DynamodbSecretKey=$DYNAMODB_SECRET_KEY
            DynamodbStudentReportsTableName=$DYNAMODB_STUDENT_REPORTS_TABLE_NAME
            FirestoreCredentialsSecretName=reporting-firestore-creds-staging
            MongoAuthCredentials=$MONGO_AUTH_CREDENTIALS
