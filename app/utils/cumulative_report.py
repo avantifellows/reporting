@@ -22,9 +22,11 @@ BIG_TEST_FORMATS = {
     "part_test",
     "previous_year_test",
 }
-# Previous-year papers count only for JEE/NEET. The CUET, NDA and CLAT practice PYQs
-# (also previous_year_test) must not decide the stream of a JEE/NEET student who tried one.
-PYQ_BIG_STREAMS = {"engineering", "medical"}
+# The report is written for JEE and NEET only (its wording, marking line and chapter
+# priorities). Tests in any other stream (CLAT, CA, CET/NDA, CUET...) are never picked:
+# they would be labelled "JEE Main", mix unrelated papers, or, when taken last, replace
+# a JEE/NEET student's own tests. A student with only such tests gets no report.
+REPORT_STREAMS = {"engineering", "medical"}
 MAX_TESTS = 3
 MIN_TESTS = 2
 SUBJECT_ORDER = ["Physics", "Chemistry", "Maths", "Mathematics", "Biology"]
@@ -76,8 +78,8 @@ def _grade_from_name(name: str):
 def select_tests(items: list) -> list:
     """The student's last MAX_TESTS big tests, oldest first.
 
-    Big = major/full-syllabus/mock/part test or a JEE/NEET previous-year
-    paper, submitted, not a Baseline or a JEE Advanced paper, written for the
+    Big = major/full-syllabus/mock/part test or previous-year paper, in a
+    JEE or NEET stream, submitted, not a Baseline or a JEE Advanced paper, written for the
     student's grade (when the name says), and in the stream of the student's
     latest big test. A test name taken twice
     keeps only the later sitting.
@@ -90,10 +92,7 @@ def select_tests(items: list) -> list:
         lname = name.lower()
         if header.get("test_format") not in BIG_TEST_FORMATS:
             continue
-        if (
-            header.get("test_format") == "previous_year_test"
-            and header.get("stream") not in PYQ_BIG_STREAMS
-        ):
+        if header.get("stream") not in REPORT_STREAMS:
             continue
         if "baseline" in lname or "advance" in lname:
             continue
