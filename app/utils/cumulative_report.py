@@ -13,8 +13,6 @@ Ranks and mentor names from that spec are not shown yet.
 import re
 from datetime import date
 
-from markupsafe import Markup
-
 BIG_TEST_FORMATS = {
     "major_test",
     "full_syllabus_test",
@@ -322,36 +320,36 @@ def _chapter_detail(ch) -> str:
     return ", ".join(parts)
 
 
-def _todo_item(table, fallback) -> Markup:
-    """One 'What to do next' line for a subject."""
+def _todo_item(table, fallback) -> dict:
+    """One 'What to do next' line for a subject, as data: the template and
+    the JSON clients (Gurukul) both write it out as
+    "<b>{subject}: {title}</b> {note}" or "<b>{subject}: {title}</b> {verb}
+    <b>{chapter}</b> ({detail}) and ...".
+    """
     name = table["subject"]
     totals = table["total"] if table["rows"] else fallback
     q, r, w, s = totals["q"], totals["r"], totals["w"], totals["s"]
 
+    item = {"subject": name, "title": "", "verb": "", "note": "", "chapters": []}
     if q and w == 0 and s == 0:
-        return Markup("<b>{}: very good.</b> You got all {} questions right.").format(
-            name, q
-        )
+        item["title"] = "very good."
+        item["note"] = f"You got all {q} questions right."
+        return item
     if s >= q / 2:
-        title, verb = "try more questions.", "Start with"
+        item["title"], item["verb"] = "try more questions.", "Start with"
     elif w > r:
-        title, verb = "check your answers.", "Start with"
+        item["title"], item["verb"] = "check your answers.", "Start with"
     elif r >= 0.6 * q:
-        title, verb = "good work, keep going.", "Revise"
+        item["title"], item["verb"] = "good work, keep going.", "Revise"
     else:
-        title, verb = "practise these chapters.", "Start with"
+        item["title"], item["verb"] = "practise these chapters.", "Start with"
 
     weak = sorted(
         (c for c in table["rows"] if c["w"] + c["s"] > 0),
         key=lambda c: (c["priority"] != "High", -(c["w"] + c["s"]), -c["q"], c["name"]),
     )[:2]
-    text = Markup("<b>{}: {}</b>").format(name, title)
-    if weak:
-        named = [
-            Markup("<b>{}</b> ({})").format(c["name"], _chapter_detail(c)) for c in weak
-        ]
-        text += Markup(" {} {}.").format(verb, Markup(" and ").join(named))
-    return text
+    item["chapters"] = [{"name": c["name"], "detail": _chapter_detail(c)} for c in weak]
+    return item
 
 
 def has_cumulative_report(items: list) -> bool:

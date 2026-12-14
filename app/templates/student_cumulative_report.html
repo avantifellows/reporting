@@ -280,7 +280,7 @@ footer p{margin:0;max-width:64ch;}
     <h2>What to do next</h2>
     <p class="todo-note">Based on your last {{ r.num_tests }} tests added together.</p>
     <ol>
-      {% for item in r.todo %}<li>{{ item }}</li>{% endfor %}
+      {% for item in r.todo %}<li><b>{{ item.subject }}: {{ item.title }}</b>{% if item.note %} {{ item.note }}{% endif %}{% if item.chapters %} {{ item.verb }} {% for c in item.chapters %}{% if not loop.first %} and {% endif %}<b>{{ c.name }}</b>{% if c.detail %} ({{ c.detail }}){% endif %}{% endfor %}.{% endif %}</li>{% endfor %}
     </ol>
   </div>
 
