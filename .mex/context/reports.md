@@ -16,7 +16,7 @@ edges:
     condition: when the report is accessed via launch token
   - target: patterns/add-report-endpoint.md
     condition: when adding or modifying a report endpoint
-last_updated: 2026-12-12
+last_updated: 2026-12-14
 ---
 
 # Report Schemas & Lookup
@@ -58,6 +58,7 @@ The student reports listing (`/reports/student_reports/{user_id}`) merges both t
 - Test pick: last 3 (min 2) with `test_format` in major/full_syllabus/mock/part/previous_year, stream `engineering` or `medical` only (`REPORT_STREAMS`; CLAT, CA, CET/NDA, CUET tests are never picked, so a student with only those gets no report and no Gurukul card), `has_quiz_ended` not False, name without "baseline"/"advance", the G11/G12 in the name equal to the student's grade, same stream as the latest JEE/NEET big test; a repeated test name keeps the later sitting. Fewer than 2 -> `error.html`.
 - Question counts are right + wrong + partial + skipped: v2 subject `total_questions` holds the whole paper's count (75 JEE / 180 NEET). Root cause: the quiz ETL Lambda stamps the quiz's question count on every row; fixed in etl-next `stg_test_results` (branch `fix/subject-total-questions`, 2026-11-03), but existing v2 docs keep the old value until re-emitted, so keep summing.
 - Chapters are summed across tests by (subject, name). Old-system names ("12C20 - Electrochemistry") have the code prefix stripped so exact-name matches merge and take the current priority; other old chapters have no priority and drop out of the High-only tables. Every chapter is listed (no cap), on the web and in the PDF. JEE stays at 2 A4 pages; NEET runs to 3 (page 2 is allowed to grow; each subject table is kept whole). "What to do next" sits at the top of page 2.
+- `?format=json` (both routes) returns the report as data for clients that draw it themselves (Gurukul's "My progress" tab): `{"has_report": true, "report": {...}}`, the same dict the template renders, or `{"has_report": false, "tests_taken": n, "tests_needed": 2}`. "What to do next" items are data (`subject`, `title`, `verb`, `note`, `chapters: [{name, detail}]`), not HTML; the template writes them out.
 - Launch-token cookie prefix `cumulative_report_launch`, cookie path `/reports/cumulative_report`. PDF calls `convert_template_to_pdf(..., default_css=False)` so the converter's fallback CSS doesn't override the template.
 - The student reports listing's JSON (`?format=json`) carries `has_cumulative_report` (`has_cumulative_report(v2_data)`, the same pick). Gurukul's Reports page shows its cumulative-report card only when it is true (gurukul #203 + follow-up).
 - Not built: NEET AF ranks and mentor names from the spec.

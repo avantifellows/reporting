@@ -12,6 +12,7 @@ from fastapi.security.api_key import APIKeyHeader
 from utils.pdf_converter import convert_template_to_pdf
 from utils.formatting import format_duration, current_year
 from utils.cumulative_report import (
+    MIN_TESTS,
     build_cumulative_report,
     has_cumulative_report,
     select_tests,
@@ -404,10 +405,21 @@ class StudentQuizReportsRouter:
             One report across the student's last 2-3 big tests (AIAT/AIET,
             major, full-syllabus...), built from their v2 docs.
             ?format=pdf downloads it; fewer than 2 big tests -> error page.
+            ?format=json returns the same report as data, for clients that
+            draw it themselves (Gurukul's "My progress" tab).
             """
             user_id = unquote(user_id)
             items = self.__reports_db.get_student_reports_v2(user_id)
             report = build_cumulative_report(items)
+
+            if format == "json":
+                if report is None:
+                    return {
+                        "has_report": False,
+                        "tests_taken": len(select_tests(items)),
+                        "tests_needed": MIN_TESTS,
+                    }
+                return {"has_report": True, "report": report}
 
             if report is None:
                 count = len(select_tests(items))
