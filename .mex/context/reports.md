@@ -16,7 +16,7 @@ edges:
     condition: when the report is accessed via launch token
   - target: patterns/add-report-endpoint.md
     condition: when adding or modifying a report endpoint
-last_updated: 2026-12-12
+last_updated: 2026-12-16
 ---
 
 # Report Schemas & Lookup
@@ -60,7 +60,15 @@ The student reports listing (`/reports/student_reports/{user_id}`) merges both t
 - Chapters are summed across tests by (subject, name). Old-system names ("12C20 - Electrochemistry") have the code prefix stripped so exact-name matches merge and take the current priority; other old chapters have no priority and drop out of the High-only tables. Every chapter is listed (no cap), on the web and in the PDF. JEE stays at 2 A4 pages; NEET runs to 3 (page 2 is allowed to grow; each subject table is kept whole). "What to do next" sits at the top of page 2.
 - Launch-token cookie prefix `cumulative_report_launch`, cookie path `/reports/cumulative_report`. PDF calls `convert_template_to_pdf(..., default_css=False)` so the converter's fallback CSS doesn't override the template.
 - The student reports listing's JSON (`?format=json`) carries `has_cumulative_report` (`has_cumulative_report(v2_data)`, the same pick). Gurukul's Reports page shows its cumulative-report card only when it is true (gurukul #203 + follow-up).
-- Not built: NEET AF ranks and mentor names from the spec.
+- Not built: NEET AF ranks from the spec.
+
+## Cumulative batch (POST `/reports/cumulative`)
+
+- One PDF per cohort for af_lms, same builder and template as above (`build_cohort_student_report`). af_lms sends the tests (2-3), so a missed test is "Absent", and the mentor names. Wire format: `docs/cumulative-reports-contract.md`.
+- Runs on the combined reports' queue, worker and `report_jobs` table; `kind: "cumulative"` tells the worker which to run. Jobs are listed by cohort, through a synthetic `session_school` key.
+- Docs are matched to the roster by user_id, then student_id, then apaar_id. Stored docs hold `"nan"` for a missing apaar_id: skip blanks or strangers match (`BLANK_IDS`).
+- `cumulative_batch.py` re-renders with a smaller zoom for whichever page spilled until the report is 2 pages. Each student starts at full size, so one long report doesn't shrink the rest.
+- A student who sat a test twice gets the later sitting, the same pick as Gurukul's report (`select_tests`). Docs are filtered to the roster as each page is read (`roster_docs`), because some sessions span many schools.
 
 ## Gotchas
 

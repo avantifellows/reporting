@@ -18,7 +18,7 @@ edges:
     condition: when working on launch tokens, cookies, or report access control
   - target: patterns/INDEX.md
     condition: when starting a task — check the pattern index for a matching pattern file
-last_updated: 2026-11-03
+last_updated: 2026-12-16
 ---
 
 # Session Bootstrap
@@ -35,6 +35,7 @@ Then read this file fully before doing anything else in this session.
 - Live session / live quiz reports from Mongo aggregation + Firestore session lookup
 - Form responses with OpenRouter LLM theme summaries
 - Cumulative report (`/reports/cumulative_report/{user_id}`, launch-token route `/reports/cumulative_report`): a student's last 2-3 big tests from their v2 docs, 2-page print layout + PDF download
+- Combined and cumulative batch PDFs for af_lms (`/reports/combined`, `/reports/cumulative`; service API key, SQS worker `app/worker.py`, S3): contracts in `docs/`
 - PDF generation via external HTML-to-PDF service; staging + prod deploys via GitHub Actions + SAM
 
 **Not yet built:**
