@@ -6,8 +6,12 @@ no extra data source is needed. `build_cumulative_report(items)` picks the tests
 and returns everything the template prints, including the plain-English
 comments; it returns None when the student has fewer than MIN_TESTS big tests.
 
+`build_cohort_student_report` makes the same report for a batch PDF, where the
+LMS picks the tests (see utils/cumulative_batch.py): a test the student missed
+is shown as "Absent" instead of being replaced by an older one.
+
 Wording rules follow the approved "AIAT student report" spec (JEE and NEET).
-Ranks and mentor names from that spec are not shown yet.
+Ranks from that spec are not shown yet.
 """
 
 import re
@@ -22,9 +26,11 @@ BIG_TEST_FORMATS = {
     "part_test",
     "previous_year_test",
 }
-# Previous-year papers count only for JEE/NEET. The CUET, NDA and CLAT practice PYQs
-# (also previous_year_test) must not decide the stream of a JEE/NEET student who tried one.
-PYQ_BIG_STREAMS = {"engineering", "medical"}
+# The report is written for JEE and NEET only (its wording, marking line and chapter
+# priorities). Tests in any other stream (CLAT, CA, CET/NDA, CUET...) are never picked:
+# they would be labelled "JEE Main", mix unrelated papers, or, when taken last, replace
+# a JEE/NEET student's own tests. A student with only such tests gets no report.
+REPORT_STREAMS = {"engineering", "medical"}
 MAX_TESTS = 3
 MIN_TESTS = 2
 SUBJECT_ORDER = ["Physics", "Chemistry", "Maths", "Mathematics", "Biology"]
@@ -76,8 +82,8 @@ def _grade_from_name(name: str):
 def select_tests(items: list) -> list:
     """The student's last MAX_TESTS big tests, oldest first.
 
-    Big = major/full-syllabus/mock/part test or a JEE/NEET previous-year
-    paper, submitted, not a Baseline or a JEE Advanced paper, written for the
+    Big = major/full-syllabus/mock/part test or previous-year paper, in a
+    JEE or NEET stream, submitted, not a Baseline or a JEE Advanced paper, written for the
     student's grade (when the name says), and in the stream of the student's
     latest big test. A test name taken twice
     keeps only the later sitting.
@@ -90,10 +96,7 @@ def select_tests(items: list) -> list:
         lname = name.lower()
         if header.get("test_format") not in BIG_TEST_FORMATS:
             continue
-        if (
-            header.get("test_format") == "previous_year_test"
-            and header.get("stream") not in PYQ_BIG_STREAMS
-        ):
+        if header.get("stream") not in REPORT_STREAMS:
             continue
         if "baseline" in lname or "advance" in lname:
             continue
@@ -165,7 +168,11 @@ def _change(prev, last):
     return "", "same"
 
 
-def _chart(name, out_of, marks, labels, is_total=False) -> dict:
+def _chart(name, out_of, marks, labels, written, is_total=False) -> dict:
+    """One marks chart. `written` holds the positions of the tests the student
+    wrote; the change line compares the last two of those."""
+    last = written[-1]
+    prev = written[-2] if len(written) > 1 else None
     cols = []
     for i, (label, value) in enumerate(zip(labels, marks)):
         pct = (
@@ -178,16 +185,19 @@ def _chart(name, out_of, marks, labels, is_total=False) -> dict:
                 "label": label,
                 "marks": None if value is None else _fmt(value),
                 "pct": round(pct, 1),
-                "last": i == len(labels) - 1,
+                "last": i == last,
+                "absent": i not in written,
             }
         )
-    cls, text = _change(marks[-2], marks[-1])
+    cls, text = _change(None if prev is None else marks[prev], marks[last])
     return {
         "name": name,
         "out_of": _fmt(out_of),
         "cols": cols,
         "total": is_total,
-        "change_from": f"{labels[-2]} → {labels[-1]}",
+        "change_from": (
+            labels[last] if prev is None else f"{labels[prev]} → {labels[last]}"
+        ),
         "change_cls": cls,
         "change_text": text,
     }
@@ -370,17 +380,68 @@ def build_cumulative_report(items: list, today: date = None):
     if len(tests) < MIN_TESTS:
         return None
 
-    labels = [f"Test {i + 1}" for i in range(len(tests))]
-    L, P = labels[-1], labels[-2]
+    header = tests[-1].get("report_header") or {}
+    is_neet = header.get("stream") == "medical"
+    grade = str(header.get("grade") or "").strip()
+    columns = [
+        {
+            "name": _short_test_name(t["report_header"].get("test_name", "")),
+            "date": t["report_header"].get("test_date"),
+            "doc": t,
+        }
+        for t in tests
+    ]
+    # Grade 11 JEE has few High chapters early on, so list all.
+    show_all = not is_neet and grade == "11"
+    return _build_report(columns, is_neet, grade, show_all, today)
+
+
+def build_cohort_student_report(
+    tests: list,
+    docs: list,
+    *,
+    is_neet: bool,
+    grade,
+    show_all_chapters: bool,
+    school: str = None,
+    mentor_name: str = None,
+    today: date = None,
+):
+    """One student's report over the tests picked for the whole cohort.
+
+    tests: [{"label", "date"}], oldest first. docs: the student's v2 doc for each
+    of them, None where they were absent. Returns None if they wrote none.
+    """
+    if not any(docs):
+        return None
+    columns = [
+        {"name": t["label"], "date": t["date"], "doc": doc}
+        for t, doc in zip(tests, docs)
+    ]
+    report = _build_report(columns, is_neet, str(grade), show_all_chapters, today)
+    report["mentor_name"] = mentor_name
+    if school:
+        report["school"] = school
+    return report
+
+
+def _build_report(columns, is_neet, grade, show_all, today) -> dict:
+    """Everything the template prints. columns: [{"name", "date", "doc"}], oldest
+    first; doc is None for a test the student was absent for (at least one isn't)."""
+    labels = [f"Test {i + 1}" for i in range(len(columns))]
+    written = [i for i, c in enumerate(columns) if c["doc"]]
+    last_i = written[-1]
+    prev_i = written[-2] if len(written) > 1 else None
+    L = labels[last_i]
+    P = None if prev_i is None else labels[prev_i]
+    tests = [columns[i]["doc"] for i in written]
     latest = tests[-1]
     header = latest.get("report_header") or {}
-    is_neet = header.get("stream") == "medical"
     exam = "NEET" if is_neet else "JEE Main"
-    grade = str(header.get("grade") or "").strip()
 
-    # Per test: subject name -> counts + marks
+    # Per test: subject name -> counts + marks. Empty for an absent test.
     per_test = []
-    for item in tests:
+    for item in (c["doc"] or {} for c in columns):
         subjects = {}
         for row in item.get("subject_performance") or []:
             c = _counts(row)
@@ -390,22 +451,27 @@ def build_cumulative_report(items: list, today: date = None):
         per_test.append(subjects)
 
     subjects = []
-    for name in _subject_order(per_test[-1].keys()):
-        last = per_test[-1][name]
+    for name in _subject_order(per_test[last_i].keys()):
+        last = per_test[last_i][name]
         subjects.append({"name": name, "n": last["n"], "max": last["max"]})
 
     # Part 1: marks charts
     totals = [
-        _num((t.get("overall_performance") or {}).get("marks_scored")) for t in tests
+        (
+            _num((c["doc"].get("overall_performance") or {}).get("marks_scored"))
+            if c["doc"]
+            else None
+        )
+        for c in columns
     ]
     out_of = _num((latest.get("overall_performance") or {}).get("max_marks_possible"))
     out_of = out_of or sum(s["max"] for s in subjects)
-    charts = [_chart("Total", out_of, totals, labels, is_total=True)]
+    charts = [_chart("Total", out_of, totals, labels, written, is_total=True)]
     for subj in subjects:
         marks = [
             t[subj["name"]]["marks"] if subj["name"] in t else None for t in per_test
         ]
-        charts.append(_chart(subj["name"], subj["max"], marks, labels))
+        charts.append(_chart(subj["name"], subj["max"], marks, labels, written))
 
     # Part 2: right / wrong / skipped per test, plus one comment per subject
     widest = max(s["n"] for s in subjects) or 1
@@ -413,10 +479,12 @@ def build_cumulative_report(items: list, today: date = None):
     part2 = []
     for subj in subjects:
         rows = []
-        for label, t in zip(labels, per_test):
+        for i, (label, t) in enumerate(zip(labels, per_test)):
             c = t.get(subj["name"])
             if c is None:
-                rows.append({"label": label, "missing": True})
+                rows.append(
+                    {"label": label, "missing": True, "absent": i not in written}
+                )
                 continue
             n = c["n"] or 1
             rows.append(
@@ -434,14 +502,13 @@ def build_cumulative_report(items: list, today: date = None):
                     "ps": round(c["s"] / n * 100, 1),
                 }
             )
-        prev = per_test[-2].get(subj["name"])
+        prev = None if prev_i is None else per_test[prev_i].get(subj["name"])
         comment = _subject_comment(
-            subj, per_test[-1][subj["name"]], prev, L, P, is_neet
+            subj, per_test[last_i][subj["name"]], prev, L, P, is_neet
         )
         part2.append({"name": subj["name"], "rows": rows, "comment": comment})
 
-    # Part 3: chapters. Grade 11 JEE has few High chapters early on, so list all.
-    show_all = not is_neet and grade == "11"
+    # Part 3: chapters
     tables = _chapter_tables(tests, subjects, show_all)
     fallback = {}
     for subj in subjects:
@@ -463,13 +530,13 @@ def build_cumulative_report(items: list, today: date = None):
         _todo_item(t, fallback[t["subject"]]) for t in sorted(tables, key=right_share)
     ]
 
-    dates = [_parse_date(t["report_header"].get("test_date")) for t in tests]
+    dates = [_parse_date(c["date"]) for c in columns]
     test_list = []
-    for label, item, d in zip(labels, tests, dates):
+    for label, column, d in zip(labels, columns, dates):
         test_list.append(
             {
                 "label": label,
-                "name": _short_test_name(item["report_header"].get("test_name", "")),
+                "name": column["name"],
                 "date": f"{d.day} {d:%b}" if d else "",
             }
         )
@@ -482,7 +549,9 @@ def build_cumulative_report(items: list, today: date = None):
         "grade": grade,
         "exam": exam,
         "is_neet": is_neet,
-        "num_tests": len(tests),
+        "num_tests": len(columns),
+        "num_written": len(written),
+        "absent_labels": [x for i, x in enumerate(labels) if i not in written],
         "months": _month_span(dates),
         "tests": test_list,
         "paper_line": _paper_line(subjects),

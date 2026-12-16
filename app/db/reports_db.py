@@ -100,16 +100,22 @@ class ReportsDB:
         Returns:
             A list of report items (possibly empty).
         """
+        return list(self.iter_session_reports_v2(session_id))
+
+    def iter_session_reports_v2(self, session_id):
+        """
+        Yields the same reports one page at a time, so a caller that keeps only
+        some of them never holds the whole session in memory.
+        """
         try:
             table = self.__db.Table("student_quiz_reports_v2")
-            items = []
             kwargs = dict(KeyConditionExpression=Key("session_id").eq(session_id))
             while True:
                 response = table.query(**kwargs)
-                items.extend(response.get("Items", []))
+                yield from response.get("Items", [])
                 lek = response.get("LastEvaluatedKey")
                 if not lek:
-                    return items
+                    return
                 kwargs["ExclusiveStartKey"] = lek
         except ClientError as e:
             raise ValueError(e.response["Error"]["Message"])

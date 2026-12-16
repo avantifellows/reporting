@@ -23,9 +23,7 @@ def _client():
     return boto3.client(
         "s3",
         region_name=_region(),
-        config=Config(
-            signature_version="s3v4", s3={"addressing_style": "virtual"}
-        ),
+        config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
     )
 
 
@@ -42,12 +40,18 @@ def build_key(session_id, school_code, job_id):
     return f"combined-reports/{session_id}/{school_code}/{job_id}.pdf"
 
 
-def upload_pdf(key, pdf_bytes):
+def upload_pdf(key, pdf_bytes, filename=None):
+    """filename: what the browser saves the download as (default: the key's)."""
+    extra = {}
+    if filename:
+        ascii_name = filename.encode("ascii", "ignore").decode().replace('"', "")
+        extra["ContentDisposition"] = f'inline; filename="{ascii_name}"'
     _client().put_object(
         Bucket=_bucket(),
         Key=key,
         Body=pdf_bytes,
         ContentType="application/pdf",
+        **extra,
     )
     return key
 

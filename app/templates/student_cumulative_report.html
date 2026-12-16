@@ -170,6 +170,18 @@ footer p{margin:0;max-width:64ch;}
 @media print{ .actions{display:none;} }
 /* page 2 grows onto a 3rd sheet when there are many chapters */
 @media print{html{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet.p2{height:auto;min-height:0;break-inside:auto}.p2 .part,.p2 table{break-inside:auto}.p2 tr{break-inside:avoid}.p2 caption,.p2 thead{break-after:avoid}}
+{% if fit %}
+/* batch PDF (utils/cumulative_batch.py): a page that doesn't fit its sheet spills
+   onto another one, where it is noticed, and is then shrunk until it fits */
+{% set z1 = fit.p1 or (0.83 if r.is_neet else 1) %}{% set z2 = fit.p2 or (0.83 if r.is_neet else 1) %}
+@media print{
+  .sheet,.sheet.p2{height:auto;break-inside:auto;max-width:none}
+  .sheet:not(.p2){zoom:{{ z1 }};width:calc(188mm/{{ z1 }});min-height:calc(273mm/{{ z1 }})}
+  .sheet.p2{zoom:{{ z2 }};width:calc(188mm/{{ z2 }});min-height:calc(273mm/{{ z2 }})}
+  .tblwrap{overflow:visible}
+  {% if fit.p2 %}.p2 td{padding:0 6px;line-height:1.35}.p2 th{padding:2px 6px}.p2 th:first-child,.p2 td.ch{padding-left:0}{% endif %}
+}
+{% endif %}
 </style>
 </head>
 <body>
@@ -177,9 +189,14 @@ footer p{margin:0;max-width:64ch;}
 <div class="actions"><a class="dl" href="?format=pdf">Download PDF</a></div>
 {% endif %}
 
+{% set written_tests = "the 1 test you wrote" if r.num_written == 1 else "the " ~ r.num_written ~ " tests you wrote, added together" %}
 {% macro page_header() %}
 <header>
-  <div><h1>{{ r.student_name }}</h1></div>
+  <div>
+    <h1{% if not fit %}{% elif r.student_name|length > 30 %} style="font-size:19px"{% elif r.student_name|length > 22 %} style="font-size:21px"{% endif %}>{{ r.student_name }}</h1>
+    {% if r.show_student_id %}<div class="mentor">Student ID {{ r.student_id }}</div>{% endif %}
+    {% if r.mentor_name %}<div class="mentor">Mentor: <b>{{ r.mentor_name }}</b></div>{% endif %}
+  </div>
   <div class="meta">
     {% if r.school %}{{ r.school }} · {% endif %}{% if r.grade %}Grade {{ r.grade }} · {% endif %}<b>{{ r.exam }}</b><br>
     Report on {{ r.num_tests }} tests · {{ r.months }}
@@ -194,6 +211,7 @@ footer p{margin:0;max-width:64ch;}
   <div class="part" style="margin-top:14px">
     <p class="intro">This report is about your last {{ r.num_tests }} tests.<br>
       {% for t in r.tests %}<b>{{ t.label }}</b> = {{ t.name }}{% if t.date %} ({{ t.date }}){% endif %}.{% if not loop.last %} {% endif %}{% endfor %}
+      {% if r.absent_labels %}<br>You were absent for {{ r.absent_labels|join(" and ") }}.{% endif %}
     </p>
   </div>
 
@@ -209,7 +227,7 @@ footer p{margin:0;max-width:64ch;}
           {% for col in c.cols %}
           <div class="col{% if col.last %} last{% endif %}">
             {% if col.marks is none %}
-            <div class="absent">—</div><div class="track"></div>
+            <div class="absent">{{ "Absent" if col.absent else "—" }}</div><div class="track"></div>
             {% else %}
             <div class="val">{{ col.marks }}</div><div class="track"><div class="fill" style="height:{{ col.pct }}%"></div></div>
             {% endif %}
@@ -227,7 +245,7 @@ footer p{margin:0;max-width:64ch;}
     <div class="part-tag">Part 2 of 3</div>
     <h2>Why your marks went up or down</h2>
     <p class="intro">Your marks depend on <b>two things</b>: how many questions you <b>try</b>, and how many of those you get <b>right</b>.
-      {% if r.use_boxes %}Each small box below is <b>one question</b>, so each row has {{ r.part2[0].rows[-1].n }} boxes.
+      {% if r.use_boxes %}Each small box below is <b>one question</b>, so each row has {{ (r.part2[0].rows|rejectattr("missing")|list)[-1].n }} boxes.
       {% else %}Each bar below is one test paper for that subject. It is split into right, wrong and skipped questions. The number inside each part is how many questions.{% endif %}
     </p>
     <div class="how">
@@ -245,13 +263,13 @@ footer p{margin:0;max-width:64ch;}
         {% for row in s.rows %}
         {% if r.use_boxes %}
         <div class="rowline"><span class="tn">{{ row.label }}</span>
-          {% if row.missing %}<span class="ab">Not in this test</span>
+          {% if row.missing %}<span class="ab">{{ "Absent" if row.absent else "Not in this test" }}</span>
           {% else %}<span class="strip">{% for b in row.boxes %}<i class="q {{ b }}"></i>{% endfor %}</span>
           <span class="ct">Tried <b>{{ row.tried }}</b> of {{ row.n }} · Right <b>{{ row.r }}</b></span>{% endif %}
         </div>
         {% else %}
         <div class="qrow"><span class="tn">{{ row.label }}</span>
-          {% if row.missing %}<span class="ab">Not in this test</span>
+          {% if row.missing %}<span class="ab">{{ "Absent" if row.absent else "Not in this test" }}</span>
           {% else %}<div class="qline"><div class="qtrack">
             <div class="stack" style="width:{{ row.width }}%">
               {% if row.r %}<div class="seg r" style="width:{{ row.pr }}%">{{ row.r }}</div>{% endif %}
@@ -269,7 +287,7 @@ footer p{margin:0;max-width:64ch;}
   </div>
 
   <div class="spacer"></div>
-  <footer><p>{{ r.student_name }} · {{ "NEET" if r.is_neet else "JEE" }} report</p><p>Turn over for chapters →</p></footer>
+  <footer><p>{{ r.student_name }}{% if r.show_student_id %} · Student ID {{ r.student_id }}{% endif %} · {{ "NEET" if r.is_neet else "JEE" }} report</p><p>Turn over for chapters →</p></footer>
 </div>
 
 <!-- ============ Page 2 ============ -->
@@ -278,7 +296,7 @@ footer p{margin:0;max-width:64ch;}
 
   <div class="todo">
     <h2>What to do next</h2>
-    <p class="todo-note">Based on your last {{ r.num_tests }} tests added together.</p>
+    <p class="todo-note">Based on {% if r.absent_labels %}{{ written_tests }}{% else %}your last {{ r.num_tests }} tests added together{% endif %}.</p>
     <ol>
       {% for item in r.todo %}<li>{{ item }}</li>{% endfor %}
     </ol>
@@ -288,10 +306,10 @@ footer p{margin:0;max-width:64ch;}
     <div class="part-tag">Part 3 of 3</div>
     {% if r.show_all_chapters %}
     <h2>Chapters in your tests</h2>
-    <p class="intro">Every chapter from your {{ r.num_tests }} tests. The numbers are all {{ r.num_tests }} tests added together. <b>High</b> priority chapters are listed first.</p>
+    <p class="intro">{% if r.absent_labels %}Every chapter from {{ written_tests }}.{% else %}Every chapter from your {{ r.num_tests }} tests. The numbers are all {{ r.num_tests }} tests added together.{% endif %} <b>High</b> priority chapters are listed first.</p>
     {% else %}
     <h2>Important chapters</h2>
-    <p class="intro">Your teachers marked these chapters as <b>High priority</b> for {{ r.exam }}. The tables show every question from these chapters in all {{ r.num_tests }} tests, added together.</p>
+    <p class="intro">Your teachers marked these chapters as <b>High priority</b> for {{ r.exam }}. The tables show every question from these chapters in {% if r.absent_labels %}{{ written_tests }}{% else %}all {{ r.num_tests }} tests, added together{% endif %}.</p>
     {% endif %}
 
     {% for t in r.chapter_tables %}
@@ -326,7 +344,7 @@ footer p{margin:0;max-width:64ch;}
   </div>
 
   <div class="spacer"></div>
-  <footer><p>Source: Avanti Fellows test data · as of {{ r.as_of }}</p></footer>
+  <footer><p>{% if r.show_student_id %}{{ r.student_name }} · Student ID {{ r.student_id }} · {% endif %}Source: Avanti Fellows test data · as of {{ r.as_of }}</p></footer>
 </div>
 </body>
 </html>

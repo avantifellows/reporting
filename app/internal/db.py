@@ -14,8 +14,6 @@ if not all(
     for key in [
         "DYNAMODB_URL",
         "DYNAMODB_REGION",
-        "DYNAMODB_ACCESS_KEY",
-        "DYNAMODB_SECRET_KEY",
         "MONGO_AUTH_CREDENTIALS",
         "BQ_CREDENTIALS_SECRET_NAME",
     ]
@@ -27,12 +25,23 @@ if not all(
 
 
 def initialize_reports_db():
+    # On Lambda, DynamoDB access comes from the function's own IAM role (see
+    # templates/*.yaml). An explicit key pair is only used when both values are
+    # set, e.g. for local runs from .env.local.
+    access_key = os.getenv("DYNAMODB_ACCESS_KEY")
+    secret_key = os.getenv("DYNAMODB_SECRET_KEY")
+    credentials = {}
+    if access_key and secret_key:
+        credentials = {
+            "aws_access_key_id": access_key,
+            "aws_secret_access_key": secret_key,
+        }
+
     ddb = boto3.resource(
         "dynamodb",
         endpoint_url=os.getenv("DYNAMODB_URL"),
         region_name=os.getenv("DYNAMODB_REGION"),
-        aws_access_key_id=os.getenv("DYNAMODB_ACCESS_KEY"),
-        aws_secret_access_key=os.getenv("DYNAMODB_SECRET_KEY"),
+        **credentials,
     )
 
     return ddb

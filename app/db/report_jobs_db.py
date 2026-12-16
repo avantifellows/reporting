@@ -18,6 +18,9 @@ PROCESSING = "processing"
 DONE = "done"
 ERRORED = "errored"
 
+# `kind` of a cumulative-report job. Combined-report jobs have no kind.
+CUMULATIVE = "cumulative"
+
 
 class ReportJobsDB:
     """
@@ -42,14 +45,21 @@ class ReportJobsDB:
         students: list,
         test_name: str = None,
         requested_by: str = None,
+        list_key: str = None,
+        extra: dict = None,
     ) -> dict:
-        """Write a new job in `queued` status and return the record."""
+        """Write a new job in `queued` status and return the record.
+
+        list_key: what the job is listed by, when that isn't session + school.
+        extra: more attributes to store (cumulative jobs: kind, tests, ...).
+        """
         job_id = str(uuid.uuid4())
         now = _now_iso()
         school_code = school.get("code") or school.get("udise") or "unknown"
         item = {
             "job_id": job_id,
-            "session_school": f"{session_id}#{school_code}",
+            **(extra or {}),
+            "session_school": list_key or f"{session_id}#{school_code}",
             "session_id": session_id,
             "school_code": school_code,
             "school_udise": school.get("udise"),
@@ -82,12 +92,14 @@ class ReportJobsDB:
 
     def list_jobs(self, session_id: str, school_code: str) -> list:
         """Most-recent-first jobs for a (session, school) pair, via the GSI."""
+        return self.list_jobs_by_key(f"{session_id}#{school_code}")
+
+    def list_jobs_by_key(self, list_key: str) -> list:
+        """Most-recent-first jobs stored under a list key, via the GSI."""
         try:
             response = self._table().query(
                 IndexName="session_school_index",
-                KeyConditionExpression=Key("session_school").eq(
-                    f"{session_id}#{school_code}"
-                ),
+                KeyConditionExpression=Key("session_school").eq(list_key),
                 ScanIndexForward=False,
             )
             return response.get("Items", [])
