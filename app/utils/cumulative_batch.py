@@ -34,9 +34,16 @@ def _ids(record: dict) -> list:
     return [(f, v) for f, v in pairs if v.lower() not in BLANK_IDS]
 
 
+def roster_docs(docs, students: list) -> list:
+    """The docs of roster students. docs can be a generator: a session can span
+    many schools, so the rest are dropped as they are read."""
+    wanted = {key for student in students for key in _ids(student)}
+    return [doc for doc in docs if not wanted.isdisjoint(_ids(doc))]
+
+
 def _docs_by_id(docs: list) -> dict:
-    """(field, id) -> (position, doc) of the student's earliest submitted doc for
-    one test; a lower position is an earlier sitting."""
+    """(field, id) -> (position, doc) of the student's latest submitted doc for
+    one test; a higher position is a later sitting."""
     submitted = [
         d
         for d in docs
@@ -47,14 +54,15 @@ def _docs_by_id(docs: list) -> dict:
     by_id = {}
     for position, doc in enumerate(submitted):
         for key in _ids(doc):
-            by_id.setdefault(key, (position, doc))
+            by_id[key] = (position, doc)
     return by_id
 
 
-def _earliest_doc(by_id: dict, ids: list):
-    """The student's first sitting, whichever of their ids it carries."""
+def _latest_doc(by_id: dict, ids: list):
+    """The student's last sitting, whichever of their ids it carries: the one
+    Gurukul's report keeps too (select_tests)."""
     found = [by_id[key] for key in ids if key in by_id]
-    return min(found, key=lambda match: match[0])[1] if found else None
+    return max(found, key=lambda match: match[0])[1] if found else None
 
 
 def build_student_reports(job: dict, docs_per_test: list) -> list:
@@ -64,7 +72,7 @@ def build_student_reports(job: dict, docs_per_test: list) -> list:
     reports = []
     for student in job["students"]:
         ids = _ids(student)
-        docs = [_earliest_doc(by_id, ids) for by_id in indexes]
+        docs = [_latest_doc(by_id, ids) for by_id in indexes]
         report = build_cohort_student_report(
             job["tests"],
             docs,
@@ -100,8 +108,10 @@ def _page_that_spilled(reader: PdfReader):
     return "p2" if PAGE_2_HEADING in reader.pages[1].extract_text() else "p1"
 
 
-def _render_on_two_pages(report: dict, fit: dict) -> PdfReader:
-    """Shrink whichever page doesn't fit until the report is 2 pages. Updates fit."""
+def _render_on_two_pages(report: dict) -> PdfReader:
+    """Shrink whichever page doesn't fit until the report is 2 pages. Every
+    student starts at full size, so one long report doesn't shrink the rest."""
+    fit = {"p1": None, "p2": None}  # zoom per page; None = the template's own
     while True:
         reader = _render(report, fit)
         page = _page_that_spilled(reader)
@@ -112,22 +122,17 @@ def _render_on_two_pages(report: dict, fit: dict) -> PdfReader:
 
 
 def build_cumulative_pdf(reports: list) -> bytes:
-    """Render every report and merge them, each starting on a fresh sheet.
-
-    A cohort has much the same chapters, so the size one student needed is where
-    the next one starts; that also keeps the batch looking alike.
-    """
+    """Render every report and merge them, each starting on a fresh sheet."""
     writer = PdfWriter()
-    fit = {"p1": None, "p2": None}  # zoom per page; None = the template's own
     too_long = 0
     for report in reports:
-        reader = _render_on_two_pages(report, fit)
+        reader = _render_on_two_pages(report)
         too_long += len(reader.pages) > PAGES_PER_STUDENT
         append_report(writer, reader)
 
     print(
         f"[cumulative] {len(reports)} students, {len(writer.pages)} pages, "
-        f"zoom {fit}, {too_long} over {PAGES_PER_STUDENT} pages"
+        f"{too_long} over {PAGES_PER_STUDENT} pages"
     )
     out = io.BytesIO()
     writer.write(out)

@@ -24,7 +24,8 @@ Same `X-Api-Key`, statuses, presigned `download_url` and retry rules as `combine
   "requested_by": "…"
 }
 ```
-- One test can have several sessions (batches, or an unmarked re-sit). Use each student's **earliest** sitting.
+- One test can have several sessions (batches, a re-sit, or a retest of the same paper). Use each student's **latest** sitting, as Gurukul's
+  report does.
 - Skip a roster student with no sitting in any of these tests and count them as missing: a student with no stream is sent for both
   exams.
 - `label` can repeat (two papers both called AIET-01): on the page use "Test 1 = AIET-01 (20 May)", as the template does.

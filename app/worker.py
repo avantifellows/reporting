@@ -32,6 +32,7 @@ from utils.cumulative_batch import (
     build_cumulative_pdf,
     build_student_reports,
     pdf_filename,
+    roster_docs,
 )
 from utils.s3_storage import build_key, upload_pdf
 
@@ -58,7 +59,9 @@ def _run_cumulative(job: dict):
         [
             doc
             for session_id in test["session_ids"]
-            for doc in _reports_db.get_all_session_reports_v2(session_id)
+            for doc in roster_docs(
+                _reports_db.iter_session_reports_v2(session_id), job["students"]
+            )
         ]
         for test in job["tests"]
     ]

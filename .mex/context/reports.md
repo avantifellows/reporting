@@ -67,7 +67,8 @@ The student reports listing (`/reports/student_reports/{user_id}`) merges both t
 - One PDF per cohort for af_lms, same builder and template as above (`build_cohort_student_report`). af_lms sends the tests (2-3), so a missed test is "Absent", and the mentor names. Wire format: `docs/cumulative-reports-contract.md`.
 - Runs on the combined reports' queue, worker and `report_jobs` table; `kind: "cumulative"` tells the worker which to run. Jobs are listed by cohort, through a synthetic `session_school` key.
 - Docs are matched to the roster by user_id, then student_id, then apaar_id. Stored docs hold `"nan"` for a missing apaar_id: skip blanks or strangers match (`BLANK_IDS`).
-- `cumulative_batch.py` re-renders with a smaller zoom for whichever page spilled until the report is 2 pages, and carries that zoom to the next student.
+- `cumulative_batch.py` re-renders with a smaller zoom for whichever page spilled until the report is 2 pages. Each student starts at full size, so one long report doesn't shrink the rest.
+- A student who sat a test twice gets the later sitting, the same pick as Gurukul's report (`select_tests`). Docs are filtered to the roster as each page is read (`roster_docs`), because some sessions span many schools.
 
 ## Gotchas
 
