@@ -6,27 +6,14 @@ authenticated + authorized the end user for the school; reporting only trusts
 the shared secret. See docs/combined-reports-contract.md.
 """
 
-from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from auth.service_key import verify_service_key
-from db.report_jobs_db import ReportJobsDB, DONE, ERRORED
-from utils.job_queue import enqueue_job
-from utils.s3_storage import presigned_url
-
-
-def _jsonable(obj):
-    """DynamoDB returns Decimal; make a job record JSON-serializable."""
-    if isinstance(obj, Decimal):
-        return int(obj) if obj % 1 == 0 else float(obj)
-    if isinstance(obj, list):
-        return [_jsonable(v) for v in obj]
-    if isinstance(obj, dict):
-        return {k: _jsonable(v) for k, v in obj.items()}
-    return obj
+from db.report_jobs_db import ReportJobsDB
+from utils.report_jobs_api import present_job, queue_new_job, retry_job
 
 
 # ---- request models -------------------------------------------------------
@@ -48,24 +35,6 @@ class CombinedReportRequest(BaseModel):
     students: List[StudentRef] = Field(..., min_length=1)
     test_name: Optional[str] = None
     requested_by: Optional[str] = None
-
-
-# ---- response shaping -----------------------------------------------------
-# Fields we don't need to ship back to the UI on every poll (the roster can be
-# large). Kept in DynamoDB, dropped from the API response.
-_HIDDEN = {"students", "session_school"}
-
-
-def _present(job: dict) -> dict:
-    out = {k: _jsonable(v) for k, v in job.items() if k not in _HIDDEN}
-    if job.get("status") == DONE and job.get("s3_key"):
-        try:
-            out["download_url"] = presigned_url(job["s3_key"])
-        except Exception:
-            out["download_url"] = None
-    else:
-        out["download_url"] = None
-    return out
 
 
 class CombinedReportsRouter:
@@ -94,19 +63,14 @@ class CombinedReportsRouter:
                 test_name=payload.test_name,
                 requested_by=payload.requested_by,
             )
-            try:
-                enqueue_job(job["job_id"])
-            except Exception as e:
-                jobs_db.update(job["job_id"], status=ERRORED, error=f"enqueue failed: {e}")
-                raise HTTPException(502, "Could not queue the report job")
-            return {"job_id": job["job_id"], "status": job["status"]}
+            return queue_new_job(jobs_db, job)
 
         @api_router.get("/{job_id}")
         def get_status(job_id: str):
             job = jobs_db.get_job(job_id)
             if not job:
                 raise HTTPException(404, "Job not found")
-            return _present(job)
+            return present_job(job)
 
         @api_router.get("")
         def list_jobs(
@@ -114,19 +78,13 @@ class CombinedReportsRouter:
             school_code: str = Query(...),
         ):
             jobs = jobs_db.list_jobs(session_id, school_code)
-            return {"jobs": [_present(j) for j in jobs]}
+            return {"jobs": [present_job(j) for j in jobs]}
 
         @api_router.post("/{job_id}/retry")
         def retry(job_id: str):
             job = jobs_db.get_job(job_id)
             if not job:
                 raise HTTPException(404, "Job not found")
-            if job.get("status") != ERRORED:
-                raise HTTPException(
-                    409, "Only errored jobs can be retried"
-                )
-            jobs_db.bump_retry(job_id, int(job.get("retry_count") or 0))
-            enqueue_job(job_id)
-            return _present(jobs_db.get_job(job_id))
+            return retry_job(jobs_db, job)
 
         return api_router

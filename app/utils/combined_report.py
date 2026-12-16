@@ -98,11 +98,17 @@ def filter_docs_to_roster(v2_docs, students):
     matched_keys = set()  # which roster identities we satisfied, for missing count
 
     for doc in v2_docs:
-        d_user = str(doc.get("user_id")) if doc.get("user_id") not in (None, "") else None
-        d_student = (
-            str(doc.get("student_id")) if doc.get("student_id") not in (None, "") else None
+        d_user = (
+            str(doc.get("user_id")) if doc.get("user_id") not in (None, "") else None
         )
-        d_apaar = str(doc.get("apaar_id")) if doc.get("apaar_id") not in (None, "") else None
+        d_student = (
+            str(doc.get("student_id"))
+            if doc.get("student_id") not in (None, "")
+            else None
+        )
+        d_apaar = (
+            str(doc.get("apaar_id")) if doc.get("apaar_id") not in (None, "") else None
+        )
 
         if (
             (d_user and d_user in user_ids)
@@ -170,6 +176,19 @@ def html_to_pdf_bytes(html, timeout=60):
     return response.content
 
 
+def append_report(writer, reader):
+    """Add one student's pages, plus a blank one if they end on an odd page, so
+    the next student starts on a fresh sheet. Returns whether a blank was added."""
+    for page in reader.pages:
+        writer.add_page(page)
+    if len(reader.pages) % 2 == 0:
+        return False
+    # Match the report's own page box so the blank feeds identically.
+    last = reader.pages[-1]
+    writer.add_blank_page(width=last.mediabox.width, height=last.mediabox.height)
+    return True
+
+
 def build_combined_pdf(matched_docs):
     """Render every matched student and merge into one PDF (sorted by name).
 
@@ -191,16 +210,7 @@ def build_combined_pdf(matched_docs):
     for doc in sorted(matched_docs, key=_student_sort_key):
         html = render_student_html(doc)
         pdf_bytes = html_to_pdf_bytes(html)
-        reader = PdfReader(io.BytesIO(pdf_bytes))
-        for page in reader.pages:
-            writer.add_page(page)
-        if len(reader.pages) % 2:
-            # Match the report's own page box so the blank feeds identically.
-            last = reader.pages[-1]
-            writer.add_blank_page(
-                width=last.mediabox.width, height=last.mediabox.height
-            )
-            padded += 1
+        padded += append_report(writer, PdfReader(io.BytesIO(pdf_bytes)))
         rendered += 1
 
     print(
