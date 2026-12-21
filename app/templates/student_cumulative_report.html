@@ -170,10 +170,24 @@ footer p{margin:0;max-width:64ch;}
 @media print{ .actions{display:none;} }
 /* page 2 grows onto a 3rd sheet when there are many chapters */
 @media print{html{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet.p2{height:auto;min-height:0;break-inside:auto}.p2 .part,.p2 table{break-inside:auto}.p2 tr{break-inside:avoid}.p2 caption,.p2 thead{break-after:avoid}}
+/* more than 3 tests: two charts to a row, bars numbered 1..N over one "Test" caption */
+.bars.many{grid-template-columns:repeat(2,1fr);}
+.bars.many .plot{gap:6px;}
+.bars.many .col{min-width:0;}
+.bars.many .absent{font-size:9px;}
+.axis{font-size:10.5px;color:var(--muted);text-align:center;margin-top:3px;line-height:1.2;}
+@media (max-width:640px){ .bars.many{grid-template-columns:1fr;} }
+.bars.many .chg{display:flex;justify-content:center;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:6px;padding-top:5px;}
+.bars.many .chg b{display:inline;font-size:13.5px;}
+@media print{ .bars.many{grid-template-columns:repeat(2,1fr);gap:10px;} .bars.many .bc{padding:8px 10px 6px;} .bars.many .plot{height:98px;margin-top:6px;} }
+{% if r.many_tests and not fit %}
+/* ...and page 1 prints a little smaller to make room (r.zoom_p1) */
+@media print{ .sheet:not(.p2){zoom:{{ r.zoom_p1 }};width:calc(188mm/{{ r.zoom_p1 }});height:calc(274mm/{{ r.zoom_p1 }});min-height:0;} }
+{% endif %}
 {% if fit %}
 /* batch PDF (utils/cumulative_batch.py): a page that doesn't fit its sheet spills
    onto another one, where it is noticed, and is then shrunk until it fits */
-{% set z1 = fit.p1 or (0.83 if r.is_neet else 1) %}{% set z2 = fit.p2 or (0.83 if r.is_neet else 1) %}
+{% set z1 = fit.p1 or r.zoom_p1 %}{% set z2 = fit.p2 or r.zoom_p2 %}
 @media print{
   .sheet,.sheet.p2{height:auto;break-inside:auto;max-width:none}
   .sheet:not(.p2){zoom:{{ z1 }};width:calc(188mm/{{ z1 }});min-height:calc(273mm/{{ z1 }})}
@@ -219,7 +233,7 @@ footer p{margin:0;max-width:64ch;}
     <div class="part-tag">Part 1 of 3</div>
     <h2>Your marks</h2>
     <p class="intro">{{ r.paper_line }}<br>Right answer = <b>+4</b>, Wrong answer = <b>−1</b> &amp; Skipped question = <b>0</b></p>
-    <div class="bars">
+    <div class="bars{% if r.many_tests %} many{% endif %}">
       {% for c in r.charts %}
       <div class="bc{% if c.total %} total{% endif %}">
         <div class="bc-head"><span class="bc-name">{{ c.name }}</span><span class="bc-out">out of {{ c.out_of }}</span></div>
@@ -231,10 +245,11 @@ footer p{margin:0;max-width:64ch;}
             {% else %}
             <div class="val">{{ col.marks }}</div><div class="track"><div class="fill" style="height:{{ col.pct }}%"></div></div>
             {% endif %}
-            <div class="tl">{{ col.label }}</div>
+            <div class="tl">{{ col.num if r.many_tests else col.label }}</div>
           </div>
           {% endfor %}
         </div>
+        {% if r.many_tests %}<div class="axis">Test</div>{% endif %}
         <div class="chg {{ c.change_cls }}">{{ c.change_from }}<b>{{ c.change_text }}</b></div>
       </div>
       {% endfor %}
@@ -245,6 +260,7 @@ footer p{margin:0;max-width:64ch;}
     <div class="part-tag">Part 2 of 3</div>
     <h2>Why your marks went up or down</h2>
     <p class="intro">Your marks depend on <b>two things</b>: how many questions you <b>try</b>, and how many of those you get <b>right</b>.
+      {% if r.many_tests %}Below {{ "is the 1 test" if r.part2_count == 1 else "are the last " ~ r.part2_count ~ " tests" }} you wrote.{% endif %}
       {% if r.use_boxes %}Each small box below is <b>one question</b>, so each row has {{ (r.part2[0].rows|rejectattr("missing")|list)[-1].n }} boxes.
       {% else %}Each bar below is one test paper for that subject. It is split into right, wrong and skipped questions. The number inside each part is how many questions.{% endif %}
     </p>

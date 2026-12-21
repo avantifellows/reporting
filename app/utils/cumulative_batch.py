@@ -117,7 +117,7 @@ def _render_on_two_pages(report: dict) -> PdfReader:
         page = _page_that_spilled(reader)
         if page is None or fit[page] and fit[page] <= MIN_ZOOM:
             return reader
-        full_size = 0.83 if report["is_neet"] else 1
+        full_size = report["zoom_p1"] if page == "p1" else report["zoom_p2"]
         fit[page] = round((fit[page] or full_size) - ZOOM_STEP, 2)
 
 
