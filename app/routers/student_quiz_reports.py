@@ -401,7 +401,7 @@ class StudentQuizReportsRouter:
             debug: bool = False,
         ):
             """
-            One report across the student's last 2-3 big tests (AIAT/AIET,
+            One report across the student's last 2-9 big tests (AIAT/AIET,
             major, full-syllabus...), built from their v2 docs.
             ?format=pdf downloads it; fewer than 2 big tests -> error page.
             """
