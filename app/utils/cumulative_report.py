@@ -1,5 +1,5 @@
 """
-Cumulative report: one student's last 2-3 big tests, side by side.
+Cumulative report: one student's last 2-9 big tests, side by side.
 
 Built only from the student's `student_quiz_reports_v2` docs (one per test), so
 no extra data source is needed. `build_cumulative_report(items)` picks the tests
@@ -31,8 +31,16 @@ BIG_TEST_FORMATS = {
 # they would be labelled "JEE Main", mix unrelated papers, or, when taken last, replace
 # a JEE/NEET student's own tests. A student with only such tests gets no report.
 REPORT_STREAMS = {"engineering", "medical"}
-MAX_TESTS = 3
+MAX_TESTS = 9
 MIN_TESTS = 2
+# Part 2 (right/wrong/skipped rows) shows at most this many tests, the last ones
+# written: its comments compare only the last two, and 9 rows per subject don't
+# fit page 1. Part 1's marks charts show every test.
+PART2_TESTS = 3
+# Page-1 print zoom. NEET prints at 0.83 throughout (4 subjects' rows); with more
+# than PART2_TESTS tests the marks charts take two rows, so page 1 shrinks a bit more.
+PAGE_ZOOM = {"jee": 1, "neet": 0.83}
+MANY_TESTS_P1_ZOOM = {"jee": 0.84, "neet": 0.76}
 SUBJECT_ORDER = ["Physics", "Chemistry", "Maths", "Mathematics", "Biology"]
 COUNT_FIELDS = ("num_correct", "num_wrong", "num_partially_correct", "num_skipped")
 
@@ -183,6 +191,7 @@ def _chart(name, out_of, marks, labels, written, is_total=False) -> dict:
         cols.append(
             {
                 "label": label,
+                "num": i + 1,
                 "marks": None if value is None else _fmt(value),
                 "pct": round(pct, 1),
                 "last": i == last,
@@ -438,6 +447,7 @@ def _build_report(columns, is_neet, grade, show_all, today) -> dict:
     latest = tests[-1]
     header = latest.get("report_header") or {}
     exam = "NEET" if is_neet else "JEE Main"
+    exam_key = "neet" if is_neet else "jee"
 
     # Per test: subject name -> counts + marks. Empty for an absent test.
     per_test = []
@@ -473,13 +483,17 @@ def _build_report(columns, is_neet, grade, show_all, today) -> dict:
         ]
         charts.append(_chart(subj["name"], subj["max"], marks, labels, written))
 
-    # Part 2: right / wrong / skipped per test, plus one comment per subject
+    # Part 2: right / wrong / skipped per test, plus one comment per subject.
+    # Many tests: only the last PART2_TESTS written (absent ones are in Part 1).
+    many = len(columns) > PART2_TESTS
+    part2_tests = written[-PART2_TESTS:] if many else list(range(len(columns)))
     widest = max(s["n"] for s in subjects) or 1
     use_boxes = widest <= 30
     part2 = []
     for subj in subjects:
         rows = []
-        for i, (label, t) in enumerate(zip(labels, per_test)):
+        for i in part2_tests:
+            label, t = labels[i], per_test[i]
             c = t.get(subj["name"])
             if c is None:
                 rows.append(
@@ -551,6 +565,10 @@ def _build_report(columns, is_neet, grade, show_all, today) -> dict:
         "is_neet": is_neet,
         "num_tests": len(columns),
         "num_written": len(written),
+        "many_tests": many,
+        "part2_count": len(part2_tests),
+        "zoom_p1": (MANY_TESTS_P1_ZOOM if many else PAGE_ZOOM)[exam_key],
+        "zoom_p2": PAGE_ZOOM[exam_key],
         "absent_labels": [x for i, x in enumerate(labels) if i not in written],
         "months": _month_span(dates),
         "tests": test_list,
